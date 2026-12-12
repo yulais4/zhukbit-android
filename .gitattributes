@@ -1,0 +1,7 @@
+# Окончания строк нормализуются в репозитории; скрипты — в родном для своей ОС виде
+* text=auto
+gradlew text eol=lf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.jar binary
+*.png binary
