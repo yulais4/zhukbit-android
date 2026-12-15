@@ -11,15 +11,19 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CurrencyExchange
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.LinearScale
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Percent
 import androidx.compose.material.icons.filled.Schedule
@@ -29,17 +33,25 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.bcalc.domain.Converter
@@ -106,6 +118,9 @@ fun SettingsScreen(vm: ConverterViewModel, onBack: () -> Unit) {
                     label = { "${ConverterViewModel.formatFee(it)} %" },
                     onSelect = vm::setFeeStep,
                 )
+            }
+            SettingsGroup(s.sliderMax, s.sliderMaxHint, Icons.Default.LinearScale) {
+                SliderMaxField(state.sliderMax, vm::setSliderMax)
             }
             SettingsGroup(s.rateSource, s.rateSourceHint, Icons.Default.CurrencyExchange) {
                 RateSource.entries.forEach { source ->
@@ -176,6 +191,48 @@ private fun ChipChoices(
 }
 
 /** Строка выбора одного варианта: вся строка нажимается, слева радиокнопка. */
+/**
+ * Ручной ввод верхней границы ползунка — целое число процентов. Значение применяется по «Готово» на клавиатуре
+ * или при уходе из поля; выход за пределы 1…100 % подтягивается к ближайшей границе, пустое поле — откатывается.
+ */
+@Composable
+private fun SliderMaxField(current: Int, onCommit: (Int) -> Unit) {
+    val s = LocalStrings.current
+    val focusManager = LocalFocusManager.current
+    var text by remember(current) { mutableStateOf(Converter.limitText(current)) }
+    var focused by remember { mutableStateOf(false) }
+
+    fun commit() {
+        val parsed = Converter.parseAmount(text)
+        if (parsed == null) {
+            text = Converter.limitText(current)
+            return
+        }
+        val value = Converter.clampSliderMax(Converter.percentToHundredths(parsed))
+        text = Converter.limitText(value)
+        onCommit(value)
+    }
+
+    OutlinedTextField(
+        value = text,
+        // Только цифры, не больше трёх (100 %)
+        onValueChange = { t -> text = t.filter { it.isDigit() }.take(3) },
+        suffix = { Text("%") },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+        supportingText = { Text(s.sliderMaxRange) },
+        modifier = Modifier
+            .padding(start = 40.dp, end = 8.dp)
+            .width(140.dp)
+            .onFocusChanged {
+                // Первый вызов приходит без фокуса при показе экрана — применяем только при уходе из поля
+                if (focused && !it.isFocused) commit()
+                focused = it.isFocused
+            },
+    )
+}
+
 @Composable
 private fun ChoiceRow(title: String, description: String?, selected: Boolean, onSelect: () -> Unit) {
     Row(

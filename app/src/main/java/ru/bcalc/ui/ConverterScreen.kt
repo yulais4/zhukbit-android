@@ -373,14 +373,17 @@ private fun FeeCard(state: UiState, vm: ConverterViewModel) {
                         Icon(Icons.Default.Add, contentDescription = s.feeIncrease(stepText))
                     }
                 }
-                // Ползунок 0–10 %, значение кратно шагу. При мелком шаге (0.01, 0.05 %) делений слишком много —
-                // они слились бы в сплошную линию, поэтому рисуем ползунок без делений, но всё равно с привязкой к шагу.
-                val intervals = 1000 / step
+                // Ползунок от 0 до границы из настроек (целые проценты, всегда кратны шагу), значение кратно шагу.
+                // Если делений больше сотни (мелкий шаг или широкий диапазон), они слились бы в сплошную линию —
+                // тогда ползунок без делений, но с привязкой к шагу.
+                // Комиссия больше границы не обрезается: ползунок просто стоит в крайнем положении.
+                val max = state.sliderMax
+                val intervals = max / step
                 Slider(
-                    value = state.feeHundredths.coerceAtMost(1000) / 100f,
-                    onValueChange = { vm.setFee((it * 100 / step).roundToInt() * step) },
-                    valueRange = 0f..10f,
-                    steps = if (intervals <= 100) intervals - 1 else 0,
+                    value = state.feeHundredths.coerceAtMost(max) / 100f,
+                    onValueChange = { vm.setFee(((it * 100 / step).roundToInt() * step).coerceAtMost(max)) },
+                    valueRange = 0f..max / 100f,
+                    steps = if (max % step == 0 && intervals in 2..100) intervals - 1 else 0,
                 )
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     val modes = listOf(FeeMode.ADD to s.feeAdd, FeeMode.SUBTRACT to s.feeSubtract)

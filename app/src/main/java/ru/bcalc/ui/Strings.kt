@@ -68,6 +68,9 @@ class Strings(
     val interval: (seconds: Int) -> String,
     val feeStep: String,
     val feeStepHint: String,
+    val sliderMax: String,
+    val sliderMaxHint: String,
+    val sliderMaxRange: String,
 )
 
 private val RU_STRINGS = Strings(
@@ -132,6 +135,9 @@ private val RU_STRINGS = Strings(
     },
     feeStep = "Шаг комиссии",
     feeStepHint = "Шаг кнопок ± и ползунка. Вручную можно ввести с точностью до 0.01 %",
+    sliderMax = "Диапазон ползунка",
+    sliderMaxHint = "Ползунок комиссии идёт от 0 до этого значения. Комиссию больше можно ввести вручную",
+    sliderMaxRange = "Целое число от 1 до 100 %",
 )
 
 private val EN_STRINGS = Strings(
@@ -196,6 +202,9 @@ private val EN_STRINGS = Strings(
     },
     feeStep = "Fee step",
     feeStepHint = "Step of the ± buttons and the slider. You can type any value down to 0.01 %",
+    sliderMax = "Slider range",
+    sliderMaxHint = "The fee slider goes from 0 to this value. Larger fees can be typed in",
+    sliderMaxRange = "Whole number from 1 to 100 %",
 )
 
 /** Строки текущего языка; задаются в MainActivity по настройке. */

@@ -114,6 +114,20 @@ object Converter {
     val FEE_STEPS = listOf(1, 5, 10, 25, 50, 100)
     const val DEFAULT_FEE_STEP = 10 // 0.1 %
 
+    /**
+     * Верхняя граница ползунка комиссии вводится в настройках вручную — целым числом процентов от 1 до 100;
+     * хранится, как и комиссия, в сотых долях (1000 = 10 %). Нижняя граница — всегда 0.
+     * Все шаги из [FEE_STEPS] делят 1 % без остатка, поэтому граница всегда кратна шагу.
+     */
+    const val SLIDER_MAX_MIN = 100 // 1 %
+    const val DEFAULT_SLIDER_MAX = 1_000 // 10 %
+
+    /** Граница ползунка: округление до целого процента (половина вверх) и пределы 1…100 %. */
+    fun clampSliderMax(hundredths: Int): Int = ((hundredths + 50) / 100 * 100).coerceIn(SLIDER_MAX_MIN, FEE_MAX_HUNDREDTHS)
+
+    /** Граница ползунка текстом, в целых процентах: 1000 → «10». */
+    fun limitText(hundredths: Int): String = (hundredths / 100).toString()
+
     private val HUNDRED = BigDecimal(100)
 
     /** Сотые доли процента → проценты (150 → 1.50). */

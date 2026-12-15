@@ -32,6 +32,8 @@ data class UiState(
     val feeHundredths: Int = 0,
     /** Шаг кнопок ± и ползунка, в сотых долях процента (настройка). */
     val feeStep: Int = Converter.DEFAULT_FEE_STEP,
+    /** Верхняя граница ползунка комиссии, в сотых долях процента; нижняя — 0 (настройка). */
+    val sliderMax: Int = Converter.DEFAULT_SLIDER_MAX,
     /** Интервал автообновления в секундах; 0 — только вручную (настройка). */
     val refreshSeconds: Int = ConverterViewModel.DEFAULT_REFRESH_SECONDS,
     /** Текст в поле комиссии (может временно отличаться от feeHundredths, пока пользователь печатает). */
@@ -177,6 +179,17 @@ class ConverterViewModel(app: Application) : AndroidViewModel(app) {
         saveSettings()
     }
 
+    /**
+     * Граница ползунка (вводится вручную, целые 1…100 %) не меняет саму комиссию:
+     * если комиссия больше границы, ползунок стоит в крайнем положении.
+     */
+    fun setSliderMax(max: Int) {
+        val clamped = Converter.clampSliderMax(max)
+        if (clamped == _state.value.sliderMax) return
+        _state.update { it.copy(sliderMax = clamped) }
+        saveSettings()
+    }
+
     /** Новый интервал действует сразу: отсчёт до следующего запроса начинается заново. */
     fun setRefreshInterval(seconds: Int) {
         if (seconds !in REFRESH_INTERVALS || seconds == _state.value.refreshSeconds) return
@@ -237,6 +250,7 @@ class ConverterViewModel(app: Application) : AndroidViewModel(app) {
             feeText = formatFee(hundredths),
             feeStep = prefs.getInt(KEY_FEE_STEP, Converter.DEFAULT_FEE_STEP)
                 .takeIf { it in Converter.FEE_STEPS } ?: Converter.DEFAULT_FEE_STEP,
+            sliderMax = Converter.clampSliderMax(prefs.getInt(KEY_SLIDER_MAX, Converter.DEFAULT_SLIDER_MAX)),
             refreshSeconds = prefs.getInt(KEY_REFRESH, DEFAULT_REFRESH_SECONDS)
                 .takeIf { it in REFRESH_INTERVALS } ?: DEFAULT_REFRESH_SECONDS,
             feeMode = runCatching { FeeMode.valueOf(prefs.getString(KEY_MODE, null)!!) }
@@ -256,6 +270,7 @@ class ConverterViewModel(app: Application) : AndroidViewModel(app) {
         prefs.edit()
             .putInt(KEY_FEE, s.feeHundredths)
             .putInt(KEY_FEE_STEP, s.feeStep)
+            .putInt(KEY_SLIDER_MAX, s.sliderMax)
             .putInt(KEY_REFRESH, s.refreshSeconds)
             .putString(KEY_MODE, s.feeMode.name)
             .putString(KEY_DIRECTION, s.direction.name)
@@ -277,6 +292,7 @@ class ConverterViewModel(app: Application) : AndroidViewModel(app) {
         private const val KEY_FEE = "fee_hundredths"
         private const val KEY_FEE_LEGACY = "fee_tenths"
         private const val KEY_FEE_STEP = "fee_step"
+        private const val KEY_SLIDER_MAX = "slider_max"
         private const val KEY_REFRESH = "refresh_seconds"
         private const val KEY_MODE = "fee_mode"
         private const val KEY_DIRECTION = "direction"
