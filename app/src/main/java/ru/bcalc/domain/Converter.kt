@@ -89,10 +89,12 @@ data class Conversion(
     val withoutFee: BigDecimal,
     /** Размер комиссии (всегда неотрицательный). */
     val fee: BigDecimal,
-    /** Итог: без комиссии ± комиссия. */
+    /** Итог: без комиссии ± комиссия. При вычитании комиссии больше 100 % — отрицательный. */
     val withFee: BigDecimal,
     /** Размер комиссии в исходной валюте. */
     val feeInSource: BigDecimal,
+    /** Итог в исходной валюте: введённая сумма ± комиссия в исходной валюте (≈ withFee по курсу). */
+    val withFeeInSource: BigDecimal,
 ) {
     /** Комиссия 0 % — в результате показывается только итог, без строк о комиссии. */
     val hasFee: Boolean get() = feePercent.signum() != 0
@@ -107,22 +109,23 @@ object Converter {
     /**
      * Комиссия хранится целым числом в сотых долях процента: 150 = 1.5 %. Это точность ввода (0.01 %);
      * шаг кнопок ± и ползунка выбирается в настройках ([FEE_STEPS]).
+     * Верхнего предела для пользователя нет; [FEE_MAX_HUNDREDTHS] (10 000 000 %) — только защита от переполнения Int.
      */
-    const val FEE_MAX_HUNDREDTHS = 10_000 // 100.00 %
+    const val FEE_MAX_HUNDREDTHS = 1_000_000_000 // 10 000 000 %
 
     /** Шаги комиссии для настроек, в сотых долях процента: 0.01, 0.05, 0.1, 0.25, 0.5 и 1 %. */
     val FEE_STEPS = listOf(1, 5, 10, 25, 50, 100)
     const val DEFAULT_FEE_STEP = 10 // 0.1 %
 
     /**
-     * Верхняя граница ползунка комиссии вводится в настройках вручную — целым числом процентов от 1 до 100;
+     * Верхняя граница ползунка комиссии вводится в настройках вручную — целым числом процентов от 1, без верхнего предела;
      * хранится, как и комиссия, в сотых долях (1000 = 10 %). Нижняя граница — всегда 0.
      * Все шаги из [FEE_STEPS] делят 1 % без остатка, поэтому граница всегда кратна шагу.
      */
     const val SLIDER_MAX_MIN = 100 // 1 %
     const val DEFAULT_SLIDER_MAX = 1_000 // 10 %
 
-    /** Граница ползунка: округление до целого процента (половина вверх) и пределы 1…100 %. */
+    /** Граница ползунка: округление до целого процента (половина вверх), не меньше 1 %. */
     fun clampSliderMax(hundredths: Int): Int = ((hundredths + 50) / 100 * 100).coerceIn(SLIDER_MAX_MIN, FEE_MAX_HUNDREDTHS)
 
     /** Граница ползунка текстом, в целых процентах: 1000 → «10». */
@@ -206,6 +209,10 @@ object Converter {
         }
         val feeInSource = amount.multiply(percent)
             .divide(HUNDRED, direction.from.scale, RoundingMode.HALF_UP)
+        val withFeeInSource = when (feeMode) {
+            FeeMode.ADD -> amount + feeInSource
+            FeeMode.SUBTRACT -> amount - feeInSource
+        }.setScale(direction.from.scale, RoundingMode.HALF_UP)
 
         return Conversion(
             direction = direction,
@@ -216,6 +223,7 @@ object Converter {
             fee = fee,
             withFee = withFee,
             feeInSource = feeInSource,
+            withFeeInSource = withFeeInSource,
         )
     }
 }

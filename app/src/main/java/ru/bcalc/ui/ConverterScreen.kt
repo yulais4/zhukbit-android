@@ -458,11 +458,21 @@ private fun ResultCard(conversion: Conversion?, hasRates: Boolean, source: RateS
                                 style = MaterialTheme.typography.titleSmall,
                                 modifier = Modifier.weight(1f),
                             )
-                            Text(
-                                conversion.withFee.formatMoney(to),
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.SemiBold,
-                            )
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(
+                                    conversion.withFee.formatMoney(to),
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                // Итог и в исходной валюте: BTC → ещё и в ₽, ₽ → ещё и в BTC.
+                                // При комиссии 0 % это просто введённая сумма — не показываем.
+                                if (conversion.hasFee) {
+                                    Text(
+                                        "≈ ${conversion.withFeeInSource.formatMoney(from)}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
+                                }
+                            }
                             CopyButton(conversion.withFee.plain(to), s.copyTotal)
                         }
                     }

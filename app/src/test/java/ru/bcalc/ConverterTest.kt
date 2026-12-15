@@ -27,6 +27,7 @@ class ConverterTest {
         assertEquals(BigDecimal("0.00037500"), c.fee)
         assertEquals(BigDecimal("0.02537500"), c.withFee)
         assertEquals(BigDecimal("1500.00"), c.feeInSource)
+        assertEquals(BigDecimal("101500.00"), c.withFeeInSource)
     }
 
     @Test
@@ -36,6 +37,17 @@ class ConverterTest {
         assertEquals(BigDecimal("40000.00"), c.fee)
         assertEquals(BigDecimal("1960000.00"), c.withFee)
         assertEquals(BigDecimal("0.01000000"), c.feeInSource)
+        assertEquals(BigDecimal("0.49000000"), c.withFeeInSource)
+    }
+
+    @Test
+    fun feeAbove100Percent_subtractGoesNegative() {
+        // 100 000 ₽ − 150 % → итог в минусе и в валюте результата, и в исходной
+        val c = Converter.convert(BigDecimal("100000"), Direction.RUB_TO_BTC, 15_000, FeeMode.SUBTRACT, rates)
+        assertEquals(BigDecimal("0.03750000"), c.fee)
+        assertEquals(BigDecimal("-0.01250000"), c.withFee)
+        assertEquals(BigDecimal("-50000.00"), c.withFeeInSource)
+        assertEquals(c.withoutFee - c.fee, c.withFee)
     }
 
     @Test
@@ -85,8 +97,8 @@ class ConverterTest {
     fun feeRoundsToHundredthOfPercent() {
         assertEquals(146, Converter.percentToHundredths(BigDecimal("1.456")))
         assertEquals(0, Converter.percentToHundredths(BigDecimal("-3")))
-        assertEquals(10_000, Converter.percentToHundredths(BigDecimal("250")))
-        assertEquals(10_000, Converter.percentToHundredths(BigDecimal("1E15"))) // без переполнения Int
+        assertEquals(25_000, Converter.percentToHundredths(BigDecimal("250"))) // предела 100 % нет
+        assertEquals(Converter.FEE_MAX_HUNDREDTHS, Converter.percentToHundredths(BigDecimal("1E15"))) // без переполнения Int
         assertEquals(BigDecimal("1.50"), Converter.hundredthsToPercent(150))
     }
 

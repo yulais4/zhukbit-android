@@ -94,7 +94,7 @@ private val RU_STRINGS = Strings(
     expandFee = "Развернуть комиссию",
     feeDecrease = { "Уменьшить на $it %" },
     feeIncrease = { "Увеличить на $it %" },
-    feeHint = { "Шаг $it %, от 0 до 100 %" },
+    feeHint = { "Шаг $it %" },
     feeAdd = "Прибавить",
     feeSubtract = "Вычесть",
     result = "Результат",
@@ -137,7 +137,7 @@ private val RU_STRINGS = Strings(
     feeStepHint = "Шаг кнопок ± и ползунка. Вручную можно ввести с точностью до 0.01 %",
     sliderMax = "Диапазон ползунка",
     sliderMaxHint = "Ползунок комиссии идёт от 0 до этого значения. Комиссию больше можно ввести вручную",
-    sliderMaxRange = "Целое число от 1 до 100 %",
+    sliderMaxRange = "Целое число, от 1 %",
 )
 
 private val EN_STRINGS = Strings(
@@ -161,7 +161,7 @@ private val EN_STRINGS = Strings(
     expandFee = "Expand fee",
     feeDecrease = { "Decrease by $it %" },
     feeIncrease = { "Increase by $it %" },
-    feeHint = { "Step $it %, from 0 to 100 %" },
+    feeHint = { "Step $it %" },
     feeAdd = "Add",
     feeSubtract = "Subtract",
     result = "Result",
@@ -204,7 +204,7 @@ private val EN_STRINGS = Strings(
     feeStepHint = "Step of the ± buttons and the slider. You can type any value down to 0.01 %",
     sliderMax = "Slider range",
     sliderMaxHint = "The fee slider goes from 0 to this value. Larger fees can be typed in",
-    sliderMaxRange = "Whole number from 1 to 100 %",
+    sliderMaxRange = "Whole number, from 1 %",
 )
 
 /** Строки текущего языка; задаются в MainActivity по настройке. */

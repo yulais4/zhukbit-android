@@ -193,7 +193,7 @@ private fun ChipChoices(
 /** Строка выбора одного варианта: вся строка нажимается, слева радиокнопка. */
 /**
  * Ручной ввод верхней границы ползунка — целое число процентов. Значение применяется по «Готово» на клавиатуре
- * или при уходе из поля; выход за пределы 1…100 % подтягивается к ближайшей границе, пустое поле — откатывается.
+ * или при уходе из поля; 0 становится 1 %, пустое поле — откатывается.
  */
 @Composable
 private fun SliderMaxField(current: Int, onCommit: (Int) -> Unit) {
@@ -215,8 +215,8 @@ private fun SliderMaxField(current: Int, onCommit: (Int) -> Unit) {
 
     OutlinedTextField(
         value = text,
-        // Только цифры, не больше трёх (100 %)
-        onValueChange = { t -> text = t.filter { it.isDigit() }.take(3) },
+        // Только цифры; восьми хватает с запасом (технический предел — 10 000 000 %)
+        onValueChange = { t -> text = t.filter { it.isDigit() }.take(8) },
         suffix = { Text("%") },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
