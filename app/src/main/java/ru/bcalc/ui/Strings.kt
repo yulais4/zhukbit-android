@@ -1,14 +1,27 @@
 package ru.bcalc.ui
 
+import android.content.res.Resources
 import androidx.compose.runtime.staticCompositionLocalOf
 import ru.bcalc.domain.RateSource
 
-/** Язык интерфейса. Названия языков не переводятся — каждый подписан на самом себе. */
-enum class AppLanguage(val nativeName: String) {
+/**
+ * Язык интерфейса. Названия языков не переводятся — каждый подписан на самом себе;
+ * SYSTEM — как язык системы (подпись `languageSystem` на текущем языке).
+ */
+enum class AppLanguage(private val nativeName: String?) {
     RU("Русский"),
-    EN("English");
+    EN("English"),
+    SYSTEM(null);
 
-    val strings: Strings get() = if (this == RU) RU_STRINGS else EN_STRINGS
+    fun label(s: Strings): String = nativeName ?: s.languageSystem
+
+    /** SYSTEM — русский, если система на русском, иначе английский. */
+    val strings: Strings
+        get() = when (this) {
+            RU -> RU_STRINGS
+            EN -> EN_STRINGS
+            SYSTEM -> if (Resources.getSystem().configuration.locales[0].language == "ru") RU_STRINGS else EN_STRINGS
+        }
 }
 
 /**
@@ -54,6 +67,7 @@ class Strings(
     val retry: String,
     // Настройки
     val language: String,
+    val languageSystem: String,
     val theme: String,
     val themeSystem: String,
     val themeLight: String,
@@ -110,6 +124,7 @@ private val RU_STRINGS = Strings(
     dismiss = "Скрыть",
     retry = "Повторить",
     language = "Язык",
+    languageSystem = "Как в системе",
     theme = "Тема",
     themeSystem = "Как в системе",
     themeLight = "Светлая",
@@ -177,6 +192,7 @@ private val EN_STRINGS = Strings(
     dismiss = "Dismiss",
     retry = "Retry",
     language = "Language",
+    languageSystem = "System default",
     theme = "Theme",
     themeSystem = "System default",
     themeLight = "Light",

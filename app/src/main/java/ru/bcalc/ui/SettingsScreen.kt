@@ -91,7 +91,7 @@ fun SettingsScreen(vm: ConverterViewModel, onBack: () -> Unit) {
         ) {
             SettingsGroup(s.language, null, Icons.Default.Language) {
                 AppLanguage.entries.forEach { language ->
-                    ChoiceRow(language.nativeName, null, state.language == language) { vm.setLanguage(language) }
+                    ChoiceRow(language.label(s), null, state.language == language) { vm.setLanguage(language) }
                 }
             }
             SettingsGroup(s.theme, null, Icons.Default.Palette) {
