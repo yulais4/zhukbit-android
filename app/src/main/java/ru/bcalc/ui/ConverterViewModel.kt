@@ -24,6 +24,7 @@ import ru.bcalc.domain.FeeMode
 import ru.bcalc.domain.RateSource
 import ru.bcalc.domain.Rates
 import ru.bcalc.ui.theme.AppTheme
+import ru.bcalc.ui.theme.UiStyle
 
 data class UiState(
     val amountText: String = "",
@@ -43,6 +44,7 @@ data class UiState(
     val feeExpanded: Boolean = true,
     val language: AppLanguage = AppLanguage.RU,
     val theme: AppTheme = AppTheme.SYSTEM,
+    val style: UiStyle = UiStyle.MATERIAL,
     val source: RateSource = RateSource.COINBASE,
     val rates: Rates? = null,
     val loading: Boolean = false,
@@ -203,6 +205,11 @@ class ConverterViewModel(app: Application) : AndroidViewModel(app) {
         saveSettings()
     }
 
+    fun setStyle(style: UiStyle) {
+        _state.update { it.copy(style = style) }
+        saveSettings()
+    }
+
     /** Смена источника: курсы прежнего источника убираются и сразу запрашиваются новые. */
     fun setSource(source: RateSource) {
         if (source == _state.value.source) return
@@ -261,6 +268,7 @@ class ConverterViewModel(app: Application) : AndroidViewModel(app) {
             // По умолчанию русский — язык, на котором приложение было изначально
             language = enumPref(KEY_LANGUAGE, AppLanguage.RU),
             theme = enumPref(KEY_THEME, AppTheme.SYSTEM),
+            style = enumPref(KEY_STYLE, UiStyle.MATERIAL),
             source = enumPref(KEY_SOURCE, RateSource.COINBASE),
         )
     }
@@ -277,6 +285,7 @@ class ConverterViewModel(app: Application) : AndroidViewModel(app) {
             .putBoolean(KEY_FEE_EXPANDED, s.feeExpanded)
             .putString(KEY_LANGUAGE, s.language.name)
             .putString(KEY_THEME, s.theme.name)
+            .putString(KEY_STYLE, s.style.name)
             .putString(KEY_SOURCE, s.source.name)
             .apply()
     }
@@ -299,6 +308,7 @@ class ConverterViewModel(app: Application) : AndroidViewModel(app) {
         private const val KEY_FEE_EXPANDED = "fee_expanded"
         private const val KEY_LANGUAGE = "language"
         private const val KEY_THEME = "theme"
+        private const val KEY_STYLE = "ui_style"
         private const val KEY_SOURCE = "rate_source"
 
         /** Комиссия для поля ввода и заголовка: 150 → «1.5», 125 → «1.25», 0 → «0.0». */

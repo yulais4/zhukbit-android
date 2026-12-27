@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.filled.LinearScale
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Percent
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Style
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -57,11 +59,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ru.bcalc.domain.Converter
 import ru.bcalc.domain.RateSource
 import ru.bcalc.ui.theme.AppTheme
+import ru.bcalc.ui.theme.UiStyle
+import ru.bcalc.ui.theme.label
 
 /** Настройки: язык, тема и источник курса. Изменения применяются сразу и сохраняются. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(vm: ConverterViewModel, onBack: () -> Unit) {
+fun SettingsScreen(vm: ConverterViewModel, onBack: () -> Unit, scroll: ScrollState = rememberScrollState()) {
     val state by vm.state.collectAsStateWithLifecycle()
     val s = LocalStrings.current
     BackHandler(onBack = onBack)
@@ -82,7 +86,7 @@ fun SettingsScreen(vm: ConverterViewModel, onBack: () -> Unit) {
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 // Свой фон у прокручиваемого содержимого: длинный снимок экрана (scroll capture) захватывает
                 // только его, без фона Scaffold, — иначе промежутки между карточками выходят чёрными (как на экране конвертера)
                 .background(MaterialTheme.colorScheme.background)
@@ -101,6 +105,11 @@ fun SettingsScreen(vm: ConverterViewModel, onBack: () -> Unit) {
                     AppTheme.DARK to s.themeDark,
                 ).forEach { (theme, label) ->
                     ChoiceRow(label, null, state.theme == theme) { vm.setTheme(theme) }
+                }
+            }
+            SettingsGroup(s.uiStyle, s.uiStyleHint, Icons.Default.Style) {
+                UiStyle.entries.forEach { style ->
+                    ChoiceRow(style.label(s), null, state.style == style) { vm.setStyle(style) }
                 }
             }
             SettingsGroup(s.refreshInterval, s.refreshIntervalHint, Icons.Default.Schedule) {

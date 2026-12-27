@@ -1,13 +1,11 @@
 package ru.bcalc.ui
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -80,6 +78,7 @@ import ru.bcalc.domain.CurrencyPair
 import ru.bcalc.domain.FeeMode
 import ru.bcalc.domain.RateSource
 import ru.bcalc.domain.Rates
+import java.math.BigDecimal
 import android.os.Build
 import android.widget.Toast
 import kotlinx.coroutines.delay
@@ -96,14 +95,16 @@ fun ConverterScreen(vm: ConverterViewModel, onOpenSettings: () -> Unit) {
             TopAppBar(
                 title = { Text("ZhukBit") },
                 actions = {
-                    if (state.loading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.padding(end = 16.dp).size(24.dp),
-                            strokeWidth = 2.dp,
-                        )
-                    } else {
-                        IconButton(onClick = vm::refresh) {
-                            Icon(Icons.Default.Refresh, contentDescription = s.refreshRates)
+                    IconSwap(state.loading) { loading ->
+                        if (loading) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.padding(horizontal = 12.dp).size(24.dp),
+                                strokeWidth = 2.dp,
+                            )
+                        } else {
+                            IconButton(onClick = vm::refresh) {
+                                Icon(Icons.Default.Refresh, contentDescription = s.refreshRates)
+                            }
                         }
                     }
                     IconButton(onClick = onOpenSettings) {
@@ -125,10 +126,13 @@ fun ConverterScreen(vm: ConverterViewModel, onOpenSettings: () -> Unit) {
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            state.error?.let {
-                ErrorCard("${s.fetchError(state.source.title)}: $it", onRetry = vm::refresh, onDismiss = vm::dismissError)
+            // Ошибка и курсы — в одном элементе списка: отступ под ошибкой появляется и исчезает вместе с ней
+            Column {
+                AnimatedMessage(state.error?.let { "${s.fetchError(state.source.title)}: $it" }) {
+                    Column(Modifier.padding(bottom = 12.dp)) { ErrorCard(it, onRetry = vm::refresh, onDismiss = vm::dismissError) }
+                }
+                RatesCard(state.rates, state.source, state.refreshSeconds, state.direction.pair, vm::onPairSelect)
             }
-            RatesCard(state.rates, state.source, state.refreshSeconds, state.direction.pair, vm::onPairSelect)
             AmountCard(state, vm)
             FeeCard(state, vm)
             ResultCard(state.conversion, state.rates != null, state.source)
@@ -181,25 +185,26 @@ private fun RatesCard(
                 modifier = Modifier.padding(start = 8.dp, end = 8.dp, bottom = 6.dp),
             )
             CurrencyPair.entries.forEach { pair ->
-                val price = rates?.let(pair::price)
                 RateRow(
                     pair = pair,
-                    value = price?.let { "1 ${pair.base.code} = ${it.formatMoney(pair.quote)}" },
-                    copyValue = price?.plain(pair.quote),
+                    price = rates?.let(pair::price),
                     selected = pair == selected,
                     onClick = { onSelect(pair) },
                 )
             }
-            Text(
-                text = rates?.let {
+            Rolling(
+                rates?.let {
                     val refresh = if (refreshSeconds > 0) s.autoRefresh(s.interval(refreshSeconds)) else s.manualRefresh
                     "${s.updated(formatTime(it.fetchedAtMillis))} · $refresh"
-                }
-                    ?: s.loadingRates,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 6.dp),
-            )
+                } ?: s.loadingRates,
+                Modifier.padding(start = 8.dp, end = 8.dp, top = 6.dp),
+            ) {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
@@ -207,8 +212,7 @@ private fun RatesCard(
 @Composable
 private fun RateRow(
     pair: CurrencyPair,
-    value: String?,
-    copyValue: String?,
+    price: BigDecimal?,
     selected: Boolean,
     onClick: () -> Unit,
 ) {
@@ -233,19 +237,24 @@ private fun RateRow(
             fontWeight = if (selected) FontWeight.Bold else null,
             modifier = Modifier.width(80.dp),
         )
-        Text(
-            value ?: "—",
-            style = MaterialTheme.typography.bodyLarge,
-            color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else Color.Unspecified,
-            modifier = Modifier.weight(1f),
-        )
-        CopyButton(copyValue, LocalStrings.current.copyRate(pair.label))
+        // Новый курс «прокручивается»: рост — снизу вверх, снижение — сверху вниз
+        Rolling(price, Modifier.weight(1f), rise = ::priceRise) { p ->
+            Text(
+                p?.let { "1 ${pair.base.code} = ${it.formatMoney(pair.quote)}" } ?: "—",
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else Color.Unspecified,
+            )
+        }
+        CopyButton(price?.plain(pair.quote), LocalStrings.current.copyRate(pair.label))
     }
 }
 
-/** Кнопка копирования числа в буфер обмена; иконка на секунду меняется на галочку. */
+/**
+ * Копирование числа в буфер обмена (общее для обоих стилей). Возвращает признак «только что скопировано»
+ * (иконка на секунду меняется на галочку) и действие копирования.
+ */
 @Composable
-private fun CopyButton(value: String?, description: String) {
+internal fun rememberCopyState(): Pair<Boolean, (String) -> Unit> {
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
     val s = LocalStrings.current
@@ -256,23 +265,31 @@ private fun CopyButton(value: String?, description: String) {
             copied = false
         }
     }
+    return copied to { value ->
+        clipboard.setText(AnnotatedString(value))
+        copied = true
+        // Android 13+ сам показывает уведомление о копировании
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            Toast.makeText(context, s.copied(value), Toast.LENGTH_SHORT).show()
+        }
+    }
+}
+
+/** Кнопка копирования числа в буфер обмена; иконка на секунду меняется на галочку. */
+@Composable
+private fun CopyButton(value: String?, description: String) {
+    val (copied, copy) = rememberCopyState()
     IconButton(
         enabled = value != null,
-        onClick = {
-            if (value == null) return@IconButton
-            clipboard.setText(AnnotatedString(value))
-            copied = true
-            // Android 13+ сам показывает уведомление о копировании
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-                Toast.makeText(context, s.copied(value), Toast.LENGTH_SHORT).show()
-            }
-        },
+        onClick = { if (value != null) copy(value) },
     ) {
-        Icon(
-            if (copied) Icons.Default.Check else Icons.Default.ContentCopy,
-            contentDescription = description,
-            modifier = Modifier.size(20.dp),
-        )
+        IconSwap(copied) {
+            Icon(
+                if (it) Icons.Default.Check else Icons.Default.ContentCopy,
+                contentDescription = description,
+                modifier = Modifier.size(20.dp),
+            )
+        }
     }
 }
 
@@ -296,8 +313,10 @@ private fun AmountCard(state: UiState, vm: ConverterViewModel) {
                     }
                 }
                 Spacer(Modifier.width(8.dp))
+                // Значок поворачивается вместе со сменой направления (и кнопкой, и переключателем)
+                val turn by animateFloatAsState(if (state.direction.fromQuote) 0f else 180f, tween(MOTION_MS), label = "swap")
                 FilledTonalIconButton(onClick = vm::swapDirection) {
-                    Icon(Icons.Default.SwapVert, contentDescription = s.swap)
+                    Icon(Icons.Default.SwapVert, contentDescription = s.swap, modifier = Modifier.rotate(turn))
                 }
             }
             OutlinedTextField(
@@ -307,7 +326,8 @@ private fun AmountCard(state: UiState, vm: ConverterViewModel) {
                 suffix = { Text(state.direction.from.symbol) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                modifier = Modifier.fillMaxWidth(),
+                // Смена направления или пары: поле с новой суммой и валютой въезжает снизу или сверху
+                modifier = Modifier.fillMaxWidth().slideOnChange(state.direction, fromBelow = state.direction.fromQuote),
             )
         }
     }
@@ -317,7 +337,6 @@ private fun AmountCard(state: UiState, vm: ConverterViewModel) {
 @Composable
 private fun FeeCard(state: UiState, vm: ConverterViewModel) {
     val arrow by animateFloatAsState(if (state.feeExpanded) 180f else 0f, tween(250), label = "feeArrow")
-    val sign = if (state.feeMode == FeeMode.ADD) "+" else "−"
     val s = LocalStrings.current
     val step = state.feeStep
     val stepText = ConverterViewModel.formatFee(step)
@@ -331,11 +350,13 @@ private fun FeeCard(state: UiState, vm: ConverterViewModel) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(s.fee, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            Text(
-                "$sign${ConverterViewModel.formatFee(state.feeHundredths)} %",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-            )
+            Rolling(FeeValue(state.feeHundredths, state.feeMode), rise = ::feeRise) {
+                Text(
+                    "${if (it.mode == FeeMode.ADD) "+" else "−"}${ConverterViewModel.formatFee(it.hundredths)} %",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
             IconButton(onClick = vm::toggleFeeExpanded) {
                 Icon(
                     Icons.Default.ExpandMore,
@@ -344,11 +365,7 @@ private fun FeeCard(state: UiState, vm: ConverterViewModel) {
                 )
             }
         }
-        AnimatedVisibility(
-            visible = state.feeExpanded,
-            enter = expandVertically(tween(300)) + fadeIn(tween(300)),
-            exit = shrinkVertically(tween(300)) + fadeOut(tween(200)),
-        ) {
+        AnimatedVisibility(visible = state.feeExpanded, enter = ExpandIn, exit = ShrinkOut) {
             Column(
                 Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -406,76 +423,88 @@ private fun ResultCard(conversion: Conversion?, hasRates: Boolean, source: RateS
     ElevatedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(s.result, style = MaterialTheme.typography.titleMedium)
-            if (conversion == null) {
-                Text(
-                    if (hasRates) s.enterAmount else s.waitingRates(source.title),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                return@Column
+            // Другое направление или знак комиссии — результат сменяется сдвигом (как и поле суммы);
+            // ввод суммы обновляет числа на месте
+            AnimatedContent(
+                targetState = conversion,
+                contentKey = { it.transitionKey() },
+                transitionSpec = {
+                    val up = if (initialState == null || targetState == null) null else targetState?.direction?.fromQuote
+                    slideVertically(up) using SizeTransform(clip = false)
+                },
+                label = "result",
+            ) { c ->
+                if (c == null) {
+                    Text(
+                        if (hasRates) s.enterAmount else s.waitingRates(source.title),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    ResultValues(c)
+                }
             }
-            val to = conversion.direction.to
-            val from = conversion.direction.from
-            val sign = if (conversion.feeMode == FeeMode.ADD) "+" else "−"
-            val pct = Converter.percentText(conversion.feePercent)
+        }
+    }
+}
 
-            SelectionContainer {
-                Column {
-                    // При комиссии 0 % строки о ней не нужны — остаётся только итог
-                    AnimatedVisibility(
-                        visible = conversion.hasFee,
-                        enter = expandVertically(tween(300)) + fadeIn(tween(300)),
-                        exit = shrinkVertically(tween(300)) + fadeOut(tween(200)),
-                    ) {
-                        Column(
-                            Modifier.padding(bottom = 10.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            ResultRow(
-                                s.withoutFee,
-                                conversion.withoutFee.formatMoney(to),
-                                conversion.withoutFee.plain(to),
-                            )
-                            ResultRow(
-                                "${s.fee} $sign$pct %",
-                                "${conversion.fee.formatMoney(to)}\n≈ ${conversion.feeInSource.formatMoney(from)}",
-                                conversion.fee.plain(to),
-                            )
-                            HorizontalDivider()
-                        }
+@Composable
+private fun ResultValues(conversion: Conversion) {
+    val s = LocalStrings.current
+    val to = conversion.direction.to
+    val from = conversion.direction.from
+    val sign = if (conversion.feeMode == FeeMode.ADD) "+" else "−"
+    val pct = Converter.percentText(conversion.feePercent)
+
+    SelectionContainer {
+        Column {
+            // При комиссии 0 % строки о ней не нужны — остаётся только итог
+            AnimatedVisibility(visible = conversion.hasFee, enter = ExpandIn, exit = ShrinkOut) {
+                Column(
+                    Modifier.padding(bottom = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    ResultRow(
+                        s.withoutFee,
+                        conversion.withoutFee.formatMoney(to),
+                        conversion.withoutFee.plain(to),
+                    )
+                    ResultRow(
+                        "${s.fee} $sign$pct %",
+                        "${conversion.fee.formatMoney(to)}\n≈ ${conversion.feeInSource.formatMoney(from)}",
+                        conversion.fee.plain(to),
+                    )
+                    HorizontalDivider()
+                }
+            }
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ),
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 12.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Rolling(if (conversion.hasFee) s.withFee else s.total, Modifier.weight(1f)) {
+                        Text(it, style = MaterialTheme.typography.titleSmall)
                     }
-                    Card(
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        ),
-                    ) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(start = 12.dp, top = 4.dp, bottom = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            conversion.withFee.formatMoney(to),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        // Итог и в исходной валюте: BTC → ещё и в ₽, ₽ → ещё и в BTC.
+                        // При комиссии 0 % это просто введённая сумма — не показываем.
+                        AnimatedVisibility(visible = conversion.hasFee, enter = ExpandIn, exit = ShrinkOut) {
                             Text(
-                                if (conversion.hasFee) s.withFee else s.total,
-                                style = MaterialTheme.typography.titleSmall,
-                                modifier = Modifier.weight(1f),
+                                "≈ ${conversion.withFeeInSource.formatMoney(from)}",
+                                style = MaterialTheme.typography.bodySmall,
                             )
-                            Column(horizontalAlignment = Alignment.End) {
-                                Text(
-                                    conversion.withFee.formatMoney(to),
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                                // Итог и в исходной валюте: BTC → ещё и в ₽, ₽ → ещё и в BTC.
-                                // При комиссии 0 % это просто введённая сумма — не показываем.
-                                if (conversion.hasFee) {
-                                    Text(
-                                        "≈ ${conversion.withFeeInSource.formatMoney(from)}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                    )
-                                }
-                            }
-                            CopyButton(conversion.withFee.plain(to), s.copyTotal)
                         }
                     }
+                    CopyButton(conversion.withFee.plain(to), s.copyTotal)
                 }
             }
         }

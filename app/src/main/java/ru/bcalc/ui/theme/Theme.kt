@@ -35,6 +35,12 @@ private val DarkColors = darkColorScheme(
 /** Тема оформления из настроек. */
 enum class AppTheme { SYSTEM, LIGHT, DARK }
 
+/** Стиль интерфейса из настроек: Material 3 (по умолчанию) или Fluent 2 (библиотека Microsoft Fluent UI). */
+enum class UiStyle(val title: String) { MATERIAL("Material 3"), FLUENT("Fluent 2") }
+
+/** Подпись в настройках: у стиля по умолчанию — пометка «по умолчанию». */
+fun UiStyle.label(s: ru.bcalc.ui.Strings): String = if (this == UiStyle.MATERIAL) "$title · ${s.byDefault}" else title
+
 /** Тёмная ли тема с учётом настройки: SYSTEM — как в системе. */
 @Composable
 fun AppTheme.isDark(): Boolean = when (this) {

@@ -14,8 +14,8 @@ android {
         applicationId = "ru.zhukbit"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.1.0"
     }
 
     // Подпись release-сборки: android/keystore.properties (не коммитится), формат — см. README.
@@ -65,6 +65,12 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
+    // Стиль Fluent 2 — библиотека Microsoft Fluent UI Android (Compose-контролы из пакета tokenized)
+    implementation("com.microsoft.fluentui:fluentui_controls:0.3.4")
+    implementation("com.microsoft.fluentui:fluentui_tablayout:0.3.5")
+    implementation("com.microsoft.fluentui:fluentui_topappbars:0.3.9")
+    // FluentTheme следит за темой через LiveData.observeAsState, но библиотека не объявляет эту зависимость
+    implementation("androidx.compose.runtime:runtime-livedata")
     debugImplementation("androidx.compose.ui:ui-tooling")
 
     testImplementation("junit:junit:4.13.2")
